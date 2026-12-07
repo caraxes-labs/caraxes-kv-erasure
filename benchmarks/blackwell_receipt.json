@@ -1,0 +1,115 @@
+{
+  "product": "Caraxes GPU KV-Cache & Checkpoint Erasure SDK",
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "compute_capability": "sm_120",
+    "vram_gib": 94.97,
+    "physical_gddr7_peak_gbs": 1597.0
+  },
+  "benchmarks": {
+    "cold_gddr7_bulk_erasure": {
+      "testbed": "Cold GDDR7 (>= 288 MiB L2 flush) on RTX PRO 6000 Blackwell",
+      "kv_pool_1gib_rs_20_16": {
+        "physical_gddr7_rw_gbs": 1424.9,
+        "gddr7_utilization_pct": 89.2,
+        "payload_encode_gbs": 1068.7,
+        "encode_ms": 0.942,
+        "four_shard_heal_ms": 1.014,
+        "bitdiff": 0
+      },
+      "checkpoint_4gib_rs_20_16": {
+        "physical_gddr7_rw_gbs": 1478.9,
+        "gddr7_utilization_pct": 92.6,
+        "payload_encode_gbs": 1109.2,
+        "encode_ms": 3.63,
+        "four_shard_heal_ms": 3.723,
+        "bitdiff": 0
+      },
+      "bulk_1gib_suite_range_gbs": [
+        1415.4,
+        1450.99
+      ],
+      "pcie_gen5_offchip_ceiling_gbs": [
+        44.5,
+        56.0
+      ]
+    },
+    "qwen4_101_tensor_zero_copy_gather": {
+      "testbed": "Live Qwen/Qwen4-35B-A3B-FP8 (101 non-contiguous KV + recurrent state tensors, 62.9-72.35 MiB)",
+      "qwen4_cold_suite_ms": 0.1488,
+      "qwen4_contiguous_baseline_ms": 0.3202,
+      "qwen4_speedup_x": 2.15,
+      "cross_suite_zero_copy_ms": 0.1177,
+      "cross_suite_baseline_ms": 0.2732,
+      "cross_suite_speedup_x": 2.32,
+      "cold_288mib_flush_best_ms": 0.089,
+      "cold_288mib_flush_speedup_x": 2.81,
+      "temp_copy_bytes": 0
+    },
+    "qwen4_live_4shard_kill_and_heal": {
+      "testbed": "Live Qwen/Qwen4-35B-A3B-FP8 (101 cache tensors, 72.35 MiB, 4 shards destroyed)",
+      "corrupted_token_match_of_16": 1,
+      "corrupted_max_logit_diff": 11.125,
+      "caraxes_4shard_heal_ms": 0.179,
+      "prefill_4k_recompute_ms": 2980.83,
+      "speedup_vs_4k_recompute_x": 16654.9,
+      "healed_token_match_of_16": 16,
+      "healed_max_logit_diff": 0.0,
+      "word_bitdiff": 0,
+      "non_aligned_and_prime_seq_lengths_verified": [
+        509,
+        513,
+        1021
+      ],
+      "fault_injections_healed": "1000/1000"
+    }
+  },
+  "baseline_reference_roofline": {
+    "cpu_isal_pcie_gen5_gbs": 23.1,
+    "pcie_gen5_offchip_4gib_gbs": 45.3,
+    "pcie_gen5_offchip_4gib_ms": 94.9,
+    "pcie_gen5_offchip_1gib_gbs": 44.5,
+    "pcie_gen5_offchip_1gib_ms": 24.1,
+    "torch_cat_plus_rs_qwen4_ms_range": [
+      0.249,
+      0.3202
+    ]
+  },
+  "latest_live_falsification_receipt_44f9e2435549fcda": {
+    "utc_timestamp": "2026-12-07T18:10:31Z",
+    "rs_4gib_cold_encode_ms": 3.673,
+    "rs_4gib_phys_rw_gbs": 1461.6,
+    "rs_4gib_gddr7_pct": 91.5,
+    "blind_sdc_1err_healed": 1000,
+    "blind_sdc_2err_healed": 500,
+    "blind_sdc_2err_additive_zero_cancel_included": 50,
+    "blind_sdc_uncorrectable": 0,
+    "blind_sdc_bitdiff": 0,
+    "blind_sdc_scrub_4gib_ms": 3.639,
+    "zero_copy_101_prime_speedup_x": 4.46,
+    "zero_copy_101_4shard_bytes_wiped": 15987680,
+    "zero_copy_101_4shard_heal_ms": 0.6173,
+    "zero_copy_101_4shard_heal_bitdiff": 0
+  },
+  "honest_shared_prefix_splitkv_tradeoff_2fe328cf": {
+    "geometry": "Shared-Prefix KV (B=64, H_kv=8, H_q=32, D=128, TopK=16x64)",
+    "L_128K": {
+      "caraxes_ms": 0.9987,
+      "triton_splitkv_ms": 0.9234,
+      "speedup_vs_triton_x": 0.92,
+      "speedup_vs_cudnn_x": 5.08,
+      "note": "Honestly loses 0.92x at 128K vs Triton Shared-Prefix Split-KV; beats cuDNN 5.08x."
+    },
+    "L_256K": {
+      "caraxes_ms": 1.4242,
+      "triton_splitkv_ms": 1.7502,
+      "speedup_vs_triton_x": 1.23,
+      "speedup_vs_cudnn_x": 6.96,
+      "note": "Crosses over to 1.23x faster than Triton Split-KV at 256K (6.96x vs cuDNN)."
+    }
+  },
+  "receipt_sha256_anchors_full": {
+    "unified_blackwell_suite_file_sha256": "e627d831df3a4b67c8c7f8de9231045121cd1323baacf0218f3bccce66fe1b20",
+    "shared_prefix_splitkv_file_sha256": "9b28990fc1718d6478ebabdb9fe3eb51d0ce9018e90b4884b605b7f57382aa0c"
+  }
+}
