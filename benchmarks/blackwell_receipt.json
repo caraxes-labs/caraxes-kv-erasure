@@ -1,10 +1,11 @@
 {
-  "product": "Caraxes GPU KV-Cache & Checkpoint Erasure SDK",
+  "product": "Caraxes GPU Hybrid-State & KV Erasure SDK",
   "hardware": {
     "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
     "compute_capability": "sm_120",
     "vram_gib": 94.97,
-    "physical_gddr7_peak_gbs": 1597.0
+    "physical_gddr7_peak_gbs": 1597.0,
+    "note": "Server Edition peak is 1,597 GB/s (Workstation Edition is 1,792 GB/s)."
   },
   "benchmarks": {
     "cold_gddr7_bulk_erasure": {
@@ -12,7 +13,7 @@
       "kv_pool_1gib_rs_20_16": {
         "physical_gddr7_rw_gbs": 1424.9,
         "gddr7_utilization_pct": 89.2,
-        "payload_encode_gbs": 1068.7,
+        "payload_encode_gbs": 1139.9,
         "encode_ms": 0.942,
         "four_shard_heal_ms": 1.014,
         "bitdiff": 0
@@ -20,7 +21,7 @@
       "checkpoint_4gib_rs_20_16": {
         "physical_gddr7_rw_gbs": 1478.9,
         "gddr7_utilization_pct": 92.6,
-        "payload_encode_gbs": 1109.2,
+        "payload_encode_gbs": 1183.2,
         "encode_ms": 3.63,
         "four_shard_heal_ms": 3.723,
         "bitdiff": 0
@@ -51,8 +52,6 @@
       "corrupted_token_match_of_16": 1,
       "corrupted_max_logit_diff": 11.125,
       "caraxes_4shard_heal_ms": 0.179,
-      "prefill_4k_recompute_ms": 2980.83,
-      "speedup_vs_4k_recompute_x": 16654.9,
       "healed_token_match_of_16": 16,
       "healed_max_logit_diff": 0.0,
       "word_bitdiff": 0,
@@ -61,7 +60,8 @@
         513,
         1021
       ],
-      "fault_injections_healed": "1000/1000"
+      "fault_injections_healed": "1000/1000",
+      "scope_note": "Single-GPU compute reconstruction latency (0.179 ms), excluding cross-node PCIe/RDMA shard gather."
     }
   },
   "baseline_reference_roofline": {
@@ -91,14 +91,18 @@
     "zero_copy_101_4shard_heal_ms": 0.6173,
     "zero_copy_101_4shard_heal_bitdiff": 0
   },
-  "honest_shared_prefix_splitkv_tradeoff_2fe328cf": {
+  "receipt_sha256_anchors_full": {
+    "unified_blackwell_suite_file_sha256": "e627d831df3a4b67c8c7f8de9231045121cd1323baacf0218f3bccce66fe1b20",
+    "shared_prefix_splitkv_file_sha256": "9b28990fc1718d6478ebabdb9fe3eb51d0ce9018e90b4884b605b7f57382aa0c"
+  },
+  "shared_prefix_splitkv_tradeoff_2fe328cf": {
     "geometry": "Shared-Prefix KV (B=64, H_kv=8, H_q=32, D=128, TopK=16x64)",
     "L_128K": {
       "caraxes_ms": 0.9987,
       "triton_splitkv_ms": 0.9234,
       "speedup_vs_triton_x": 0.92,
       "speedup_vs_cudnn_x": 5.08,
-      "note": "Honestly loses 0.92x at 128K vs Triton Shared-Prefix Split-KV; beats cuDNN 5.08x."
+      "note": "Loses 0.92x at 128K vs Triton Shared-Prefix Split-KV; beats cuDNN 5.08x."
     },
     "L_256K": {
       "caraxes_ms": 1.4242,
@@ -108,8 +112,5 @@
       "note": "Crosses over to 1.23x faster than Triton Split-KV at 256K (6.96x vs cuDNN)."
     }
   },
-  "receipt_sha256_anchors_full": {
-    "unified_blackwell_suite_file_sha256": "e627d831df3a4b67c8c7f8de9231045121cd1323baacf0218f3bccce66fe1b20",
-    "shared_prefix_splitkv_file_sha256": "9b28990fc1718d6478ebabdb9fe3eb51d0ce9018e90b4884b605b7f57382aa0c"
-  }
+  "errata": "2026-12-08 summary errata: Raw Blackwell log files and their 64-char SHA-256 anchors (e627d831... and 9b28990f...) are unchanged (measured 3.630 ms / 1,478.9 GB/s and 0.942 ms / 1,424.9 GB/s). Earlier sanitized summaries mistakenly multiplied physical RW by 3/4 instead of 16/20 for RS(20,16) payload_encode_gbs (corrected: 1,109.2 -> 1,183.2 GB/s and 1,068.7 -> 1,139.9 GB/s) and included an eager-prefill recompute ratio (16,655x), which has been removed in favor of raw single-GPU compute heal latency (0.179 ms)."
 }
