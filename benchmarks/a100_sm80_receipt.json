@@ -1,0 +1,60 @@
+{
+  "product": "Caraxes KV Erasure (sm_80 Cross-Architecture RS(61,55) & RS(20,16))",
+  "hardware": {
+    "gpu": "NVIDIA A100-SXM4-80GB",
+    "compute_capability": "sm_80",
+    "vram_gib": 79.25,
+    "datasheet_peak_gbs": 2039.0,
+    "measured_steady_cold_copy_gbs": 1702.2,
+    "l2_flush_mib": 320.0,
+    "nvcc": "Build cuda_13.0.r13.0/compiler.36424714_0",
+    "ptxas_max_spill_bytes": 0
+  },
+  "rs61_55_vec2_uint4": {
+    "cold_encode_gbs": 1207.4,
+    "cold_encode_ms": 0.993,
+    "oracle_parity_bitdiff": 0,
+    "parity_overhead_pct": 10.91,
+    "pct_of_datasheet_peak": 59.2,
+    "pct_of_measured_copy": 70.9,
+    "prime_lanes": 2457619,
+    "total_io_mb": 1199.32,
+    "field_packing_scope": "Operates on pre-packed < 2^61 - 1 64-bit Mersenne field words (61-bit symbol domain). Raw byte-aligned BF16/FP8 KV payloads require either bit-repacking (adding 6.25%-12.5% packing tax) or a byte-native GF(2^8) RS(61,55) stripe.",
+    "blind_1_2_3_error_heals_oracle_run2": {
+      "1": 100,
+      "2": 100,
+      "3": 100
+    }
+  },
+  "rs20_16_swar_uint4_bulk": {
+    "1gib": {
+      "encode_ms": 1.24,
+      "oracle_and_4shard_heal_bitdiff": 0,
+      "payload_encode_gbs": 865.9,
+      "pct_of_datasheet_peak": 53.1,
+      "pct_of_measured_copy": 63.6,
+      "physical_rw_gbs": 1082.3
+    },
+    "4gib": {
+      "encode_ms": 4.895,
+      "oracle_and_4shard_heal_bitdiff": 0,
+      "payload_encode_gbs": 877.5,
+      "pct_of_datasheet_peak": 53.8,
+      "pct_of_measured_copy": 64.4,
+      "physical_rw_gbs": 1096.8
+    }
+  },
+  "rs20_16_101tensor_smem_zero_copy": {
+    "bitdiff_vs_contiguous": 0,
+    "payload_mib": 68.09,
+    "speedup_x": 1.1,
+    "temp_copy_bytes": 0,
+    "torch_cat_plus_encode_ms": 0.3164,
+    "zero_copy_smem_ms": 0.2877
+  },
+  "source_run_sha256_anchors": {
+    "all4_upgrade": "eb2e82962b229913d3dbe5cb4b9179fd2fa9cc309f47c25eeefb061faa65d9a9",
+    "smem_101_fix": "fdd9f716c7f9134e4927b5f86f912bb2ec8504e04d6deb060fdcf387b213763d",
+    "blind_3err_oracle": "ca4c03bc5341d400c9b4e268f8d84ab4db866fcb68e550636836b1ca929f8246"
+  }
+}

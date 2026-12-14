@@ -75,22 +75,6 @@
       0.3202
     ]
   },
-  "latest_live_falsification_receipt_44f9e2435549fcda": {
-    "utc_timestamp": "2026-12-07T18:10:31Z",
-    "rs_4gib_cold_encode_ms": 3.673,
-    "rs_4gib_phys_rw_gbs": 1461.6,
-    "rs_4gib_gddr7_pct": 91.5,
-    "blind_sdc_1err_healed": 1000,
-    "blind_sdc_2err_healed": 500,
-    "blind_sdc_2err_additive_zero_cancel_included": 50,
-    "blind_sdc_uncorrectable": 0,
-    "blind_sdc_bitdiff": 0,
-    "blind_sdc_scrub_4gib_ms": 3.639,
-    "zero_copy_101_prime_speedup_x": 4.46,
-    "zero_copy_101_4shard_bytes_wiped": 15987680,
-    "zero_copy_101_4shard_heal_ms": 0.6173,
-    "zero_copy_101_4shard_heal_bitdiff": 0
-  },
   "receipt_sha256_anchors_full": {
     "unified_blackwell_suite_file_sha256": "e627d831df3a4b67c8c7f8de9231045121cd1323baacf0218f3bccce66fe1b20",
     "shared_prefix_splitkv_file_sha256": "9b28990fc1718d6478ebabdb9fe3eb51d0ce9018e90b4884b605b7f57382aa0c"
@@ -112,5 +96,23 @@
       "note": "Crosses over to 1.23x faster than Triton Split-KV at 256K (6.96x vs cuDNN)."
     }
   },
-  "errata": "2026-12-08 summary errata: Raw Blackwell log files and their 64-char SHA-256 anchors (e627d831... and 9b28990f...) are unchanged (measured 3.630 ms / 1,478.9 GB/s and 0.942 ms / 1,424.9 GB/s). Earlier sanitized summaries mistakenly multiplied physical RW by 3/4 instead of 16/20 for RS(20,16) payload_encode_gbs (corrected: 1,109.2 -> 1,183.2 GB/s and 1,068.7 -> 1,139.9 GB/s) and included an eager-prefill recompute ratio (16,655x), which has been removed in favor of raw single-GPU compute heal latency (0.179 ms)."
+  "errata": "2026-12-08 summary errata: Raw Blackwell log files and their 64-char SHA-256 anchors (e627d831... and 9b28990f...) are unchanged (measured 3.630 ms / 1,478.9 GB/s and 0.942 ms / 1,424.9 GB/s). Earlier sanitized summaries mistakenly multiplied physical RW by 3/4 instead of 16/20 for RS(20,16) payload_encode_gbs (corrected: 1,109.2 -> 1,183.2 GB/s and 1,068.7 -> 1,139.9 GB/s) and included an eager-prefill recompute ratio (16,655x), which has been removed in favor of raw single-GPU compute heal latency (0.179 ms). 2026-12-14 summary errata: Corrected 4 GiB blind SDC scrub bandwidth annotation from the companion encode rate (1,461.6 GB/s at 3.673 ms) to the exact scrub rate (1,475.3 GB/s / 92.4% GDDR7 at 3.639 ms).",
+  "blackwell_suite_run_44f9e243": {
+    "utc_timestamp": "2026-12-07T18:10:31Z",
+    "rs_4gib_cold_encode_ms": 3.673,
+    "rs_4gib_phys_rw_gbs": 1461.6,
+    "rs_4gib_gddr7_pct": 91.5,
+    "blind_sdc_1err_healed": 1000,
+    "blind_sdc_2err_healed": 500,
+    "blind_sdc_2err_additive_zero_cancel_included": 50,
+    "blind_sdc_uncorrectable": 0,
+    "blind_sdc_bitdiff": 0,
+    "blind_sdc_scrub_4gib_ms": 3.639,
+    "zero_copy_101_prime_speedup_x": 4.46,
+    "zero_copy_101_4shard_bytes_wiped": 15987680,
+    "zero_copy_101_4shard_heal_ms": 0.6173,
+    "zero_copy_101_4shard_heal_bitdiff": 0,
+    "blind_sdc_scrub_4gib_phys_rw_gbs": 1475.3,
+    "blind_sdc_scrub_4gib_gddr7_pct": 92.4
+  }
 }

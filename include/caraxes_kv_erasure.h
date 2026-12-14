@@ -20,10 +20,10 @@ typedef enum {
     CARAXES_KV_ERR_UNCORRECTABLE_SDC = -5
 } caraxes_kv_status_t;
 
-/* Non-contiguous GPU tensor descriptor (zero torch.cat copy required). */
+/* Device-memory tensor descriptor (zero torch.cat copy required). */
 typedef struct {
-    void *ptr;
-    uint64_t byte_len;
+    void *ptr;          /* Device pointer to tensor payload */
+    uint64_t byte_len;  /* Payload length in bytes */
 } caraxes_tensor_desc_t;
 
 caraxes_kv_status_t caraxes_kv_create(
@@ -35,25 +35,27 @@ caraxes_kv_status_t caraxes_kv_create(
 void caraxes_kv_destroy(caraxes_kv_ctx_t *ctx);
 
 /*
- * Zero-copy gather-encode across arbitrary non-contiguous GPU KV / recurrent state tensors.
- * Writes parity shards directly into d_parity_shards without intermediate contiguous packing.
+ * Zero-copy gather-encode across arbitrary separately-allocated GPU KV / recurrent state tensors.
+ * `d_tensor_table` resides in device memory; `h_parity_shards` is a host array of `parity_shards`
+ * device pointers. Writes parity shards directly without intermediate contiguous packing.
  */
 caraxes_kv_status_t caraxes_kv_encode_gather(
     caraxes_kv_ctx_t *ctx,
     const caraxes_tensor_desc_t *d_tensor_table,
     uint32_t num_tensors,
-    void *const *d_parity_shards,
+    void *const *h_parity_shards,
     void *cuda_stream
 );
 
 /*
  * Exact bit-for-bit in-VRAM reconstruction of up to `parity_shards` known erased shards.
- * Guarantees BitDiff == 0 across arbitrary non-aligned and prime sequence lengths.
+ * `h_all_shards` is a host array of `data_shards + parity_shards` device pointers;
+ * `h_missing_indices` is a host array of `num_missing` erased shard indices.
  */
 caraxes_kv_status_t caraxes_kv_heal_shards(
     caraxes_kv_ctx_t *ctx,
-    void *const *d_all_shards,
-    const uint32_t *missing_indices,
+    void *const *h_all_shards,
+    const uint32_t *h_missing_indices,
     uint32_t num_missing,
     uint64_t shard_bytes,
     void *cuda_stream
@@ -61,12 +63,12 @@ caraxes_kv_status_t caraxes_kv_heal_shards(
 
 /*
  * Blind 1- and 2-shard silent data corruption (SDC) scrubber over co-located data + parity shards.
- * Detects and heals up to 2 unknown corrupted shards in-place (BitDiff == 0); returns
- * CARAXES_KV_ERR_UNCORRECTABLE_SDC (-5) when >= 3 shards are corrupted simultaneously.
+ * `h_all_shards` is a host array of device pointers; `out_healed_count` is a host output pointer.
+ * Returns CARAXES_KV_ERR_UNCORRECTABLE_SDC (-5) when >= 3 shards are corrupted simultaneously.
  */
 caraxes_kv_status_t caraxes_kv_scrub_shards(
     caraxes_kv_ctx_t *ctx,
-    void *const *d_all_shards,
+    void *const *h_all_shards,
     uint64_t shard_bytes,
     uint32_t *out_healed_count,
     void *cuda_stream

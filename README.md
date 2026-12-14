@@ -1,14 +1,14 @@
 # Caraxes KV & Hybrid-State Erasure
 
-Zero-copy GPU Reed-Solomon `RS(20,16)` parity generation and blind 1-/2-error SDC decoding over non-contiguous hybrid-LLM state tensors (`92.6%` of `1,597 GB/s` RTX PRO 6000 Server Edition GDDR7, `0 B` temporary copy, `BitDiff = 0`).
+Zero-copy GPU Reed-Solomon `RS(20,16)` parity generation and blind 1-/2-error SDC decoding over separately allocated hybrid-LLM state tensors (`92.6%` of `1,597 GB/s` RTX PRO 6000 Server Edition GDDR7, `0 B` temporary copy, `BitDiff = 0`).
 
 ![Caraxes KV Erasure Benchmark](charts/kv_erasure_benchmark.png)
 
 ## Primary Target: Overwritten Recurrent States in Hybrid LLMs
 
-In standard transformer KV caches, new tokens append incrementally. In modern hybrid architectures such as `Qwen/Qwen4-35B-A3B-FP8` (30 Gated DeltaNet layers + 10 Full Attention layers), linear-recurrence state matrices are **overwritten in-place every step** across `101` non-contiguous GPU tensors of heterogeneous shapes. Protecting these states forces frequent full-stripe parity recomputation, where naive `torch.cat` packing wastes both memory bandwidth and VRAM.
+In standard transformer KV caches, new tokens append incrementally. In modern hybrid architectures such as `Qwen/Qwen4-35B-A3B-FP8` (30 Gated DeltaNet layers + 10 Full Attention layers), linear-recurrence state matrices are **overwritten in-place every step** across `101` separately allocated GPU tensors of heterogeneous shapes. Protecting these states forces frequent full-stripe parity recomputation, where naive `torch.cat` packing wastes both memory bandwidth and VRAM.
 
-Caraxes ingests an arbitrary GPU descriptor table (`caraxes_tensor_desc_t[101]`) directly inside a single coalesced `sm_120` kernel (`0 B` intermediate packing buffer) and supports full unknown-location 1- and 2-shard error decoding at line rate.
+Caraxes ingests a device descriptor table (`caraxes_tensor_desc_t[101]`) directly inside a single coalesced `sm_120` kernel (`0 B` intermediate packing buffer) and supports unknown-location 1- and 2-shard error decoding at line rate.
 
 ### Deployment Scope & Network Bottleneck Disclosure
 
@@ -23,9 +23,21 @@ Denominator: **`1,597 GB/s` physical GDDR7 peak (Server Edition)**. On the Works
 | :--- | :--- | :--- | :--- |
 | **Cold Bulk `4 GiB` `RS(20,16)`** (`>= 288 MiB` L2 flush) | PCIe Gen5 D2H ceiling: `45.3 GB/s` (`94.9 ms`) | **`1,478.9 GB/s` (`92.6%` of `1,597 GB/s` Server Ed.)** physical RW; **`1,183.2 GB/s` payload** (`16/20`, `3.630 ms`) | Single-GPU 4-shard heal `3.723 ms`, `BitDiff = 0` |
 | **Cold Bulk `1 GiB` `RS(20,16)`** (`>= 288 MiB` L2 flush) | PCIe Gen5 D2H ceiling: `44.5 GB/s` (`24.1 ms`) | **`1,424.9 GB/s` (`89.2%` of `1,597 GB/s`)** physical RW; **`1,139.9 GB/s` payload** (`0.942 ms`; `1,415.4 - 1,450.99 GB/s` across runs) | Single-GPU 4-shard heal `1.014 ms`, `BitDiff = 0` |
-| **Zero-Copy 101-Tensor Parity Gen** (`Qwen/Qwen4-35B-A3B-FP8`, `62.9 - 72.35 MiB`) | `torch.cat` + encode: `0.249 - 0.3202 ms` | **`0.089 - 0.1488 ms` (`2.15x - 2.81x` faster; `2.32x` at `0.1177 ms`)** | `0 B` temp copy, `BitDiff = 0` |
-| **Blind 1- & 2-Shard SDC Scrub** (`4.0 GiB`, `+25%` co-located parity) | Unprotected HBM / silent memory corruption | **`3.639 ms` full `4 GiB` scrub** (`1,461.6 GB/s` / `91.5%` GDDR7) | **`1,000/1,000` 1-err + `500/500` 2-err** (incl. 50 additive-zero cancellations) healed, `BitDiff = 0` |
+| **Zero-Copy 101-Tensor Parity Gen** (`Qwen/Qwen4-35B-A3B-FP8`, `62.9 - 72.35 MiB`) | `torch.cat` + encode: `0.249 - 0.3202 ms` | **`0.089 - 0.1488 ms` (`2.15x - 2.81x` faster; `2.32x` at `0.1177 ms` vs `0.2732 ms`)** | `0 B` temp copy, `BitDiff = 0` |
+| **Blind 1- & 2-Shard SDC Scrub** (`4.0 GiB`, `+25%` co-located parity) | Unprotected HBM / silent memory corruption | **`3.639 ms` full `4 GiB` scrub** (`1,475.3 GB/s` / `92.4%` GDDR7; companion `4 GiB` encode `3.673 ms` / `1,461.6 GB/s`) | **`1,000/1,000` 1-err + `500/500` 2-err** (incl. 50 additive-zero cancellations) healed, `BitDiff = 0` |
 | **Single-GPU 4-Shard Kill & Heal** (`Qwen/Qwen4-35B-A3B-FP8` & prime `509/513/1021` 101 tensors) | Unhealed: `1 / 16` tokens match (`11.125` max logit diff) | **`0.179 ms`** Qwen4 single-GPU compute heal (`0.617 ms` prime-101, `4.46x` prime encode; excludes network gather) | **`16 / 16` exact token match**, `max_logit_diff = 0.0`, `BitDiff = 0` |
+
+### Cross-Architecture Measurements (`NVIDIA A100-SXM4-80GB`, `sm_80`)
+
+Compiled with `nvcc 13.0` (`--fmad=false -Xptxas=-v`, `0 B` spill) and timed after a `320 MiB` L2 flush against a measured steady cold copy baseline of `1,702.2 GB/s` (`2,039 GB/s` datasheet peak; see [`benchmarks/a100_sm80_receipt.json`](benchmarks/a100_sm80_receipt.json)):
+
+| Kernel (`sm_80`) | Geometry / Payload | Measured Latency & Throughput | HBM Utilization | Verification |
+| :--- | :--- | :--- | :--- | :--- |
+| **`RS(61,55)` over `F_{2^61-1}`** (`10.91%` symbol parity, vectorized `uint4` branchless Horner) | `2,457,619` prime lanes (`1,199.32 MB` total I/O; pre-packed `< 2^61-1` field words) | **`0.993 ms` (`1,207.4 GB/s`)** | **`70.9%`** of measured copy (`59.2%` datasheet) | `BitDiff = 0` vs exact `M61` oracle (incl. odd tail); `300/300` 1-/2-/3-error blind oracle heals |
+| **`RS(20,16)` over `GF(2^8)`** (SWAR `uint4` bulk `4 GiB` / `1 GiB`) | `4 GiB` / `1 GiB` raw bytes (`+25%` parity) | **`4.895 ms` (`1,096.8 GB/s` RW; `877.5 GB/s` payload)**<br>`1.240 ms` (`1,082.3 GB/s` RW on `1 GiB`) | `64.4%` / `63.6%` of measured copy | `BitDiff = 0` vs exact `GF(2^8)` oracle + 4-shard erasure heal |
+| **101-Tensor Zero-Copy `RS(20,16)`** (`__shared__` descriptor table) | `68.09 MiB` across `101` separate tensors | **`0.2877 ms`** vs `0.3164 ms` `torch.cat` + encode (`1.10x`, prototype binary-search gather) | `0 B` temp copy | `BitDiff = 0` vs contiguous encode |
+
+*Field-packing scope note:* `RS(61,55)` over `F_{2^61-1}` operates natively on 61-bit field words (`< 2^61 - 1`), which suits prime-field/bit-packed streams; raw byte-aligned BF16/FP8 KV buffers require either bit-repacking (`+6.25%` to `+12.5%` packing overhead) or byte-native `GF(2^8)` wide stripes (`n <= 255`, zero repacking).
 
 ### Comparison with Prior GPU Erasure Systems (`GhostServe`, `GEM`, `G-CRS` / `PErasure`)
 
@@ -44,7 +56,7 @@ In our companion shared-prefix attention microbenchmark (`B=64, H_kv=8, H_q=32, 
 ## Local Reproduction & C-ABI Header Checks
 
 ```bash
-# Measure the 101-tensor torch.cat copy tax on your own GPU:
+# Measure the 101-tensor torch.cat copy tax on your own GPU (with 256 MiB L2 flush):
 python benchmarks/reproduce_baseline_pain.py
 
 # Verify C-ABI declarations and struct alignment (header/layout only without --lib):
@@ -55,14 +67,18 @@ python tests/test_c_abi_contract.py
 
 - C-ABI header (encode, heal, blind scrub): [`include/caraxes_kv_erasure.h`](include/caraxes_kv_erasure.h)
 - Header/layout & live `--lib` contract checker: [`tests/test_c_abi_contract.py`](tests/test_c_abi_contract.py)
-- Sanitized Blackwell telemetry: [`benchmarks/blackwell_receipt.json`](benchmarks/blackwell_receipt.json)
-- Raw Blackwell log SHA-256 anchors (unredacted logs available during pilot evaluation):
-  - Unified Blackwell suite: `e627d831df3a4b67c8c7f8de9231045121cd1323baacf0218f3bccce66fe1b20`
-  - Shared-Prefix Split-KV run: `9b28990fc1718d6478ebabdb9fe3eb51d0ce9018e90b4884b605b7f57382aa0c`
+- Sanitized telemetry: [`benchmarks/blackwell_receipt.json`](benchmarks/blackwell_receipt.json), [`benchmarks/a100_sm80_receipt.json`](benchmarks/a100_sm80_receipt.json)
+- Raw hardware log SHA-256 anchors (unredacted logs available during pilot evaluation):
+  - Blackwell unified suite: `e627d831df3a4b67c8c7f8de9231045121cd1323baacf0218f3bccce66fe1b20`
+  - Blackwell Shared-Prefix Split-KV run: `9b28990fc1718d6478ebabdb9fe3eb51d0ce9018e90b4884b605b7f57382aa0c`
+  - A100 `sm_80` `1.21 TB/s RS(61,55)` & `RS(20,16)` suite: `eb2e82962b229913d3dbe5cb4b9179fd2fa9cc309f47c25eeefb061faa65d9a9`
+  - A100 `sm_80` 101-tensor `__shared__` zero-copy run: `fdd9f716c7f9134e4927b5f86f912bb2ec8504e04d6deb060fdcf387b213763d`
+  - A100 `sm_80` 3-error `M61` oracle run: `ca4c03bc5341d400c9b4e268f8d84ab4db866fcb68e550636836b1ca929f8246`
 
 ## Errata
 
-- 2026-12-08 summary errata: Raw Blackwell log files and their 64-char SHA-256 anchors (e627d831... and 9b28990f...) are unchanged (measured 3.630 ms / 1,478.9 GB/s and 0.942 ms / 1,424.9 GB/s). Earlier sanitized summaries mistakenly multiplied physical RW by 3/4 instead of 16/20 for RS(20,16) payload_encode_gbs (corrected: 1,109.2 -> 1,183.2 GB/s and 1,068.7 -> 1,139.9 GB/s) and included an eager-prefill recompute ratio (16,655x), which has been removed in favor of raw single-GPU compute heal latency (0.179 ms).
+- 2026-12-08 summary errata: Raw Blackwell log files and their 64-char SHA-256 anchors (`e627d831...` and `9b28990f...`) are unchanged (measured `3.630 ms / 1,478.9 GB/s` and `0.942 ms / 1,424.9 GB/s`). Earlier summaries multiplied physical RW by `3/4` instead of `16/20` for `RS(20,16)` `payload_encode_gbs` (corrected: `1,109.2 -> 1,183.2 GB/s` and `1,068.7 -> 1,139.9 GB/s`) and included an eager-prefill recompute ratio (`16,655x`), which was removed in favor of raw single-GPU compute heal latency (`0.179 ms`).
+- 2026-12-14 summary errata: Corrected `4 GiB` blind SDC scrub bandwidth annotation from the companion encode rate (`1,461.6 GB/s` at `3.673 ms`) to the exact scrub rate (`1,475.3 GB/s` / `92.4%` GDDR7 at `3.639 ms`).
 
 ## Formal Verification Scope
 
